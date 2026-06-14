@@ -1,0 +1,20 @@
+CREATE DATABASE IF NOT EXISTS notifications_db;
+USE notifications_db;
+
+CREATE TABLE IF NOT EXISTS processed_events (
+    event_id VARCHAR(255) PRIMARY KEY,
+    status VARCHAR(50) NOT NULL, -- 'PROCESSING', 'COMPLETED', 'FAILED'
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS notification_logs (
+    log_id INT AUTO_INCREMENT PRIMARY KEY,
+    event_id VARCHAR(255) NOT NULL,
+    recipient VARCHAR(255) NOT NULL,
+    type VARCHAR(50) NOT NULL,
+    message_payload JSON,
+    status VARCHAR(50) NOT NULL, -- 'SENT', 'FAILED_EXTERNAL', 'DLQ_MOVED'
+    processed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (event_id) REFERENCES processed_events(event_id) ON DELETE CASCADE
+);
