@@ -4,6 +4,10 @@ A robust, fault-tolerant, and highly scalable backend notification service desig
 
 Built with **Node.js (Express & CommonJS)**, **RabbitMQ**, and **MySQL**.
 
+## Demo
+
+Watch the demo video: [Demo Video](https://youtu.be/IZaX2UtaikE)
+
 ---
 
 ## 🛠️ Tech Stack & Infrastructure
