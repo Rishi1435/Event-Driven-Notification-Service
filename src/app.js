@@ -1,6 +1,6 @@
 const app = require('./api/index.js');
 const { connectMq, closeMqConnection } = require('./services/mq.js');
-const { getDbPool, closeDbPool } = require('./services/db.js');
+const { getDbPool, closeDbPool, waitForSchema } = require('./services/db.js');
 const { startConsumer, stopConsumer } = require('./consumer/index.js');
 const { config } = require('./config/index.js');
 const logger = require('./utils/logger.js');
@@ -14,8 +14,9 @@ async function bootstrap() {
   logger.info('Starting Event-Driven Notification Service bootstrap...');
 
   try {
-    // 1. Initialize DB Connection Pool
+    // 1. Initialize DB Connection Pool & Wait for Schema Initialization
     getDbPool();
+    await waitForSchema();
 
     // 2. Initialize RabbitMQ Connection & Topologies
     await connectMq();
@@ -89,4 +90,8 @@ process.on('uncaughtException', (error) => {
 
 bootstrap();
 
-module.exports = { server };
+module.exports = {
+  get server() {
+    return server;
+  }
+};

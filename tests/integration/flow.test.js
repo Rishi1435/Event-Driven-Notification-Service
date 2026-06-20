@@ -13,6 +13,32 @@ const { startConsumer, stopConsumer } = require('../../src/consumer/index.js');
 const { config } = require('../../src/config/index.js');
 const logger = require('../../src/utils/logger.js');
 
+async function waitForDbEventStatus(db, eventId, expectedStatus, timeoutMs = 5000) {
+  const startTime = Date.now();
+  const intervalMs = 50;
+  while (Date.now() - startTime < timeoutMs) {
+    const [rows] = await db.query('SELECT status FROM processed_events WHERE event_id = ?', [eventId]);
+    if (rows.length > 0 && rows[0].status === expectedStatus) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+  throw new Error(`Timeout waiting for event ${eventId} to reach status ${expectedStatus}`);
+}
+
+async function waitForNotificationLog(db, eventId, expectedStatus, timeoutMs = 5000) {
+  const startTime = Date.now();
+  const intervalMs = 50;
+  while (Date.now() - startTime < timeoutMs) {
+    const [rows] = await db.query('SELECT status FROM notification_logs WHERE event_id = ?', [eventId]);
+    if (rows.length > 0 && rows[0].status === expectedStatus) {
+      return rows;
+    }
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+  throw new Error(`Timeout waiting for notification log of event ${eventId} to reach status ${expectedStatus}`);
+}
+
 describe('Event-Driven Notification Service Integration Tests', () => {
   let db;
 
@@ -67,7 +93,8 @@ describe('Event-Driven Notification Service Integration Tests', () => {
     expect(response.body.status).toBe('Accepted');
 
     // 2. Wait for consumer execution
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await waitForDbEventStatus(db, eventId, 'COMPLETED');
+    await waitForNotificationLog(db, eventId, 'SENT');
 
     // 3. Verify event state in database
     const [events] = await db.query('SELECT * FROM processed_events WHERE event_id = ?', [eventId]);
@@ -93,7 +120,8 @@ describe('Event-Driven Notification Service Integration Tests', () => {
 
     // First publish attempt
     await request(app).post('/api/v1/publish-notification-event').send(eventPayload);
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await waitForDbEventStatus(db, eventId, 'COMPLETED');
+    await waitForNotificationLog(db, eventId, 'SENT');
 
     // Check first insertion
     const [eventsFirst] = await db.query('SELECT * FROM processed_events WHERE event_id = ?', [eventId]);
@@ -128,7 +156,8 @@ describe('Event-Driven Notification Service Integration Tests', () => {
     expect(response.status).toBe(202);
 
     // Wait for the full retry sequence (10ms, 50ms, 250ms) to complete
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await waitForDbEventStatus(db, eventId, 'FAILED', 5000);
+    await waitForNotificationLog(db, eventId, 'DLQ_MOVED', 5000);
 
     // Assert status in DB is marked FAILED
     const [events] = await db.query('SELECT * FROM processed_events WHERE event_id = ?', [eventId]);

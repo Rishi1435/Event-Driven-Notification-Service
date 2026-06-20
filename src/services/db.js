@@ -47,8 +47,28 @@ async function closeDbPool() {
   }
 }
 
+async function waitForSchema(maxRetries = 15, delayMs = 1500) {
+  for (let i = 1; i <= maxRetries; i++) {
+    try {
+      const dbPool = getDbPool();
+      // Try to query the tables to ensure they exist and the init.sql has run completely
+      await dbPool.query('SELECT 1 FROM processed_events LIMIT 1');
+      await dbPool.query('SELECT 1 FROM notification_logs LIMIT 1');
+      logger.info('Database schema verified successfully');
+      return;
+    } catch (err) {
+      logger.warn(`Database schema not ready yet (attempt ${i}/${maxRetries}): ${err.message}`);
+      if (i === maxRetries) {
+        throw new Error('Database schema verification failed after max retries');
+      }
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+}
+
 module.exports = {
   getDbPool,
   testDbConnection,
-  closeDbPool
+  closeDbPool,
+  waitForSchema
 };

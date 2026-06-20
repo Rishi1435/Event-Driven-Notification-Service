@@ -32,6 +32,8 @@ async function connectMq() {
     return { connection, channel };
   } catch (error) {
     logger.error('Failed to connect to RabbitMQ', { error: error.message });
+    connection = null;
+    channel = null;
     throw error;
   }
 }
